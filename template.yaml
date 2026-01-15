@@ -1,0 +1,123 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: solar-meter-api (PostgreSQL + SQLAlchemy)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    Architectures:
+      - x86_64
+    Tracing: Active
+    Environment:
+      Variables:
+        DB_HOST: postgres
+        DB_NAME: solarmeterdb
+        DB_USER: solarmeteruser
+        DB_PASS: asdf1234
+        DB_PORT: "5432"
+    LoggingConfig:
+      LogFormat: JSON
+
+  Api:
+    TracingEnabled: true
+
+Resources:
+
+  WatchEnergyChartFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fn-ems-dev-web-watch-energy-chart
+      CodeUri: src
+      Handler: energy_chart.lambda_handler
+      Events:
+        EnergyChartApi:
+          Type: Api
+          Properties:
+            Path: /facilities/{id}/energy
+            Method: GET
+
+  # ---------------- FACILITY ----------------
+  FacilityRegisterFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fn-ems-dev-web-facility-register
+      CodeUri: src
+      Handler: facility_register.lambda_handler
+      Events:
+        RegisterFacility:
+          Type: Api
+          Properties:
+            Path: /facilities
+            Method: POST
+
+  FacilitySearchFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fn-ems-dev-web-facility-search
+      CodeUri: src
+      Handler: facility_search.lambda_handler
+      Events:
+        SearchFacility:
+          Type: Api
+          Properties:
+            Path: /facilities
+            Method: GET
+
+  FacilityUpdateInitFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fn-ems-dev-web-facility-update-init
+      CodeUri: src
+      Handler: facility_update_init.lambda_handler
+      Events:
+        GetFacility:
+          Type: Api
+          Properties:
+            Path: /facilities/{id}
+            Method: GET
+
+  FacilityUpdateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fn-ems-dev-web-facility-update
+      CodeUri: src
+      Handler: facility_update.lambda_handler
+      Events:
+        UpdateFacility:
+          Type: Api
+          Properties:
+            Path: /facilities/{id}
+            Method: PUT
+
+  FacilityDeleteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fn-ems-dev-web-facility-delete
+      CodeUri: src
+      Handler: facility_delete.lambda_handler
+      Events:
+        DeleteFacility:
+          Type: Api
+          Properties:
+            Path: /facilities/{id}
+            Method: DELETE
+
+  # ---------------- MONITORING ----------------
+  ApplicationResourceGroup:
+    Type: AWS::ResourceGroups::Group
+    Properties:
+      Name: !Sub ApplicationInsights-SAM-${AWS::StackName}
+      ResourceQuery:
+        Type: CLOUDFORMATION_STACK_1_0
+
+  ApplicationInsightsMonitoring:
+    Type: AWS::ApplicationInsights::Application
+    Properties:
+      ResourceGroupName: !Ref ApplicationResourceGroup
+      AutoConfigurationEnabled: 'true'
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/"
